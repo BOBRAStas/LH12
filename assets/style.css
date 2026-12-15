@@ -262,7 +262,20 @@ button.small { padding: .25rem .6rem; font-size: .85rem; }
 .w-grid th { background: var(--primary-soft); text-align: left; width: 14%; }
 .w-grid label { cursor: pointer; display: block; }
 .score-mid { font-size: 1.6rem; font-weight: 800; color: var(--primary); }
-.w-model p { line-height: 1.7; }
+.w-model p { line-height: 1.7; margin: .2rem 0 .8rem; }
+.w-model-label, .w-part-num { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: var(--primary); }
+.w-part { border: 1px solid #e5e7eb; border-left: 4px solid var(--primary); border-radius: 8px; padding: .7rem .9rem; margin: .8rem 0; }
+.w-part[data-part="intro"], .w-part[data-part="concl"] { border-left-color: var(--ok); }
+.w-part-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; }
+.w-part-num { background: var(--primary-soft); border-radius: 999px; width: 1.6rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; }
+.w-part-count { margin-left: auto; color: var(--muted); font-size: .85rem; }
+.w-guide { font-size: .9rem; color: var(--muted); margin-bottom: .4rem; }
+.w-plan-tip { background: #fafbfc; border-radius: 6px; padding: .4rem .6rem; margin: .3rem 0; color: var(--text); }
+.w-starters { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+.w-starter { background: #fff; color: var(--primary); border: 1px solid var(--primary); padding: .15rem .6rem; font-size: .85rem; border-radius: 999px; }
+.w-part textarea { width: 100%; font: inherit; line-height: 1.6; padding: .6rem; border: 1px solid #cbd5e1; border-radius: 8px; resize: vertical; }
+.w-part-check { font-size: .85rem; margin-top: .25rem; min-height: 1.2em; }
+.ko-text { color: var(--ko); }
 .w-link { color: var(--primary); }
 @media (max-width: 800px) { .w-layout, .w-ideas { grid-template-columns: 1fr; } }
 

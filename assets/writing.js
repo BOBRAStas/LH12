@@ -187,8 +187,7 @@
 
   function helpHtml(s) {
     return `
-      <details open><summary><strong>Plan conseillé</strong></summary><ol class="w-plan">${s.plan.map(p => `<li>${p}</li>`).join("")}</ol></details>
-      <details><summary><strong>Idées</strong></summary>
+      <details open><summary><strong>Idées</strong></summary>
         <div class="w-ideas"><div><h4>Pour / Yes</h4><ul>${s.ideasFor.map(i => `<li>${esc(i)}</li>`).join("")}</ul></div>
         <div><h4>Contre / No</h4><ul>${s.ideasAgainst.map(i => `<li>${esc(i)}</li>`).join("")}</ul></div></div></details>
       <details><summary><strong>Vocabulaire utile</strong></summary>
@@ -198,18 +197,71 @@
         <table class="w-vocab">${LINKS.map(g => `<tr><td><strong>${g.cat}</strong></td><td>${g.words.filter(w => !/^i /.test(w) || /agree|disagree/.test(w)).slice(0, 8).join(", ")}</td></tr>`).join("")}</table></details>`;
   }
 
+  const OPINION_RE = /\b(in my (opinion|view)|to my mind|personally|i (strongly |partly |fully |totally |do not |don't )?(agree|disagree|believe|think))\b/i;
+  const CONCL_RE = /^\s*(in conclusion|to sum up|to conclude|all in all|to summarise|to summarize|in short|overall)\b/i;
+  const startsWithLink = t => {
+    const s = ` ${t.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]+/g, " ")}`;
+    return LINKS.some(g => g.words.some(w => s.startsWith(` ${w} `) || s.startsWith(` ${w}`) && s.length === w.length + 1));
+  };
+
+  const argCheck = (t, minWords) => {
+    if (!startsWithLink(t)) return { ok: false, label: "commence ce paragraphe par un mot de liaison (Firstly, Moreover, However…)" };
+    const n = countWords(t);
+    if (minWords && n < minWords) return { ok: false, label: `développe davantage : ${n}/${minWords} mots (argument + justification + exemple)` };
+    return { ok: true, label: "mot de liaison et paragraphe bien développé" };
+  };
+
+  // The essay is written part by part; plan[i] of the subject gives the specific advice for each part.
+  const PARTS = [
+    { key: "intro", label: "Introduction", plan: 0, rows: 4,
+      hint: "Une phrase générale sur le thème → reformule la question → donne <strong>ton avis</strong> (d'accord, en partie d'accord, pas d'accord).",
+      starters: ["Nowadays,", "Over the last few years,", "Many people believe that", "In my opinion,", "I partly agree that", "I strongly believe that"],
+      check: t => ({ ok: OPINION_RE.test(t), label: "ton avis est donné (In my opinion, I partly agree…)" }) },
+    { key: "p1", label: "Développement · Argument 1", plan: 1, rows: 5,
+      hint: "Mot de liaison + <strong>ton 1er argument</strong> + justification + exemple concret (chiffre, fait, expérience).",
+      starters: ["Firstly,", "First of all,", "To begin with,", "For example,", "Indeed,", "As a result,"],
+      check: t => argCheck(t, 35) },
+    { key: "p2", label: "Développement · Argument 2", plan: 2, rows: 5,
+      hint: "Mot de liaison + <strong>un 2e argument différent</strong> + justification + exemple.",
+      starters: ["Secondly,", "Moreover,", "In addition,", "Furthermore,", "What is more,", "For instance,"],
+      check: t => argCheck(t, 35) },
+    { key: "p3", label: "Développement · Argument 3 ou contre-argument (facultatif)", plan: 3, rows: 5, optional: true,
+      hint: "Un 3e argument, <strong>ou</strong> l'avis opposé que tu présentes puis nuances.",
+      starters: ["However,", "On the other hand,", "Although", "Nevertheless,", "Thirdly,", "Finally,"],
+      check: t => argCheck(t, 0) },
+    { key: "concl", label: "Conclusion", plan: 4, rows: 4,
+      hint: "Résume tes arguments en une phrase et <strong>redis ton avis avec d'autres mots</strong>. Pas de nouvel argument.",
+      starters: ["In conclusion,", "To sum up,", "All in all,", "Although", "I believe that"],
+      check: t => ({ ok: CONCL_RE.test(t), label: "commence par In conclusion / To sum up…" }) }
+  ];
+
+  const joinParts = parts => PARTS.map(p => (parts[p.key] || "").replace(/\s*\n+\s*/g, " ").trim()).filter(Boolean).join("\n\n");
+
+  // Older drafts were a single text: first paragraph → intro, last → conclusion, the rest → arguments.
+  function partsFrom(e) {
+    if (e.parts) return e.parts;
+    const paras = paragraphs(e.draft || "");
+    const parts = {};
+    if (!paras.length) return parts;
+    parts.intro = paras.shift();
+    if (paras.length) parts.concl = paras.pop();
+    ["p1", "p2"].forEach(k => { if (paras.length) parts[k] = paras.shift(); });
+    if (paras.length) parts.p3 = paras.join(" ");
+    return parts;
+  }
+
   function viewSubject(id, app) {
     stopTimer();
     const s = (window.COURSE.writing || []).find(x => x.id === id);
     if (!s) { location.hash = "#/writing"; return; }
-    const e = entry(id);
+    const parts = partsFrom(entry(id));
     app.innerHTML = `
       <div class="muted"><a href="#/writing">← Tous les sujets</a> · ${s.week ? `Semaine ${s.week}` : "Sujet d'examen"}</div>
       <div class="card">
         <h1 class="l-title">${esc(s.title)}</h1>
         <div class="w-question">${esc(s.question)}</div>
         <p class="muted">${s.context}</p>
-        <p class="muted">Write an opinion essay of <strong>${s.words[0]} to ${s.words[1]} words</strong> with an introduction, two or three paragraphs and a conclusion.</p>
+        <p class="muted">Write an opinion essay of <strong>${s.words[0]} to ${s.words[1]} words</strong>: an <strong>introduction</strong>, two or three <strong>paragraphs</strong> (développement) and a <strong>conclusion</strong>.</p>
         <div class="actions">
           <label class="inline"><input type="checkbox" id="w-help-toggle" checked> Afficher les aides</label>
           <button class="secondary" id="w-timer-btn">Mode examen : chrono ${s.minutes} min</button>
@@ -219,8 +271,19 @@
       <div class="w-layout">
         <div class="card w-help" id="w-help">${helpHtml(s)}</div>
         <div class="card w-editor">
-          <textarea id="w-text" rows="18" spellcheck="false" placeholder="Write your essay here. Leave a blank line between paragraphs.">${esc(e.draft || "")}</textarea>
           <div class="w-stats" id="w-stats"></div>
+          ${PARTS.map((p, i) => `
+            <section class="w-part" data-part="${p.key}">
+              <div class="w-part-head"><span class="w-part-num">${i === 0 ? "1" : i === PARTS.length - 1 ? "3" : "2"}</span>
+                <strong>${p.label}</strong><span class="w-part-count" id="w-count-${p.key}"></span></div>
+              <div class="w-guide">
+                <div>${p.hint}</div>
+                ${s.plan[p.plan] ? `<div class="w-plan-tip">${s.plan[p.plan]}</div>` : ""}
+                <div class="w-starters">${p.starters.map(st => `<button type="button" class="w-starter" data-part="${p.key}">${esc(st)}</button>`).join("")}</div>
+              </div>
+              <textarea id="w-${p.key}" rows="${p.rows}" spellcheck="false" placeholder="${p.optional ? "Facultatif…" : "Write here…"}">${esc(parts[p.key] || "")}</textarea>
+              <div class="w-part-check" id="w-check-${p.key}"></div>
+            </section>`).join("")}
           <div class="actions">
             <button id="w-analyse">Analyser mon texte</button>
             <button class="secondary" id="w-copy">Copier pour correction</button>
@@ -232,39 +295,71 @@
       <div id="w-report"></div>
       <div id="w-model"></div>`;
 
-    const ta = document.getElementById("w-text");
+    const area = key => document.getElementById(`w-${key}`);
+    const current = () => { const o = {}; PARTS.forEach(p => { o[p.key] = area(p.key).value; }); return o; };
+    const fullText = () => joinParts(current());
+
     const stats = () => {
-      const t = ta.value;
+      const t = fullText();
       const n = countWords(t);
       const p = paragraphs(t).length;
       const links = findLinks(t).reduce((k, g) => k + g.used.length, 0);
       const cls = n < s.words[0] * 0.8 ? "ko" : n > s.words[1] * 1.2 ? "warn" : n >= s.words[0] ? "ok" : "";
       document.getElementById("w-stats").innerHTML =
-        `<span class="w-chip ${cls}">${n} mots</span><span class="w-chip ${p >= 4 && p <= 6 ? "ok" : ""}">${p} paragraphe${p > 1 ? "s" : ""}</span><span class="w-chip ${links >= 6 ? "ok" : ""}">${links} mot${links > 1 ? "s" : ""} de liaison</span>`;
+        `<span class="w-chip ${cls}">${n} / ${s.words[0]}-${s.words[1]} mots</span><span class="w-chip ${p >= 4 && p <= 5 ? "ok" : ""}">${p} paragraphe${p > 1 ? "s" : ""}</span><span class="w-chip ${links >= 6 ? "ok" : ""}">${links} mot${links > 1 ? "s" : ""} de liaison</span>`;
+      PARTS.forEach(part => {
+        const v = area(part.key).value;
+        const w = countWords(v);
+        document.getElementById(`w-count-${part.key}`).textContent = w ? `${w} mots` : "";
+        const c = part.check(v);
+        document.getElementById(`w-check-${part.key}`).innerHTML = !v.trim()
+          ? (part.optional ? "" : `<span class="muted">À rédiger</span>`)
+          : `<span class="${c.ok ? "ok-text" : "ko-text"}">${c.ok ? "✓" : "✗"} ${c.label}</span>`;
+      });
     };
+
     let saveTimer = null;
-    ta.addEventListener("input", () => {
-      stats();
+    const scheduleSave = () => {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
         const cur = entry(id);
-        cur.draft = ta.value;
+        cur.parts = current();
+        cur.draft = fullText();
         cur.updated = new Date().toISOString();
         putEntry(id, cur);
         document.getElementById("w-saved").textContent = "Brouillon enregistré automatiquement.";
       }, 600);
-    });
+    };
+    PARTS.forEach(p => area(p.key).addEventListener("input", () => { stats(); scheduleSave(); }));
     stats();
 
-    document.getElementById("w-help-toggle").onchange = ev => { document.getElementById("w-help").hidden = !ev.target.checked; };
+    // Starter buttons insert the expression at the cursor of their part.
+    app.querySelectorAll(".w-starter").forEach(b => b.onclick = () => {
+      const ta = area(b.dataset.part);
+      const text = b.textContent;
+      const start = ta.selectionStart, end = ta.selectionEnd, v = ta.value;
+      const before = v.slice(0, start), after = v.slice(end);
+      const sep = before && !/\s$/.test(before) ? " " : "";
+      ta.value = `${before}${sep}${text} ${after.replace(/^\s+/, "")}`;
+      const pos = before.length + sep.length + text.length + 1;
+      ta.focus();
+      ta.setSelectionRange(pos, pos);
+      stats(); scheduleSave();
+    });
+
+    const setHelp = show => {
+      document.getElementById("w-help").hidden = !show;
+      app.querySelectorAll(".w-guide").forEach(g => { g.hidden = !show; });
+    };
+    document.getElementById("w-help-toggle").onchange = ev => setHelp(ev.target.checked);
     document.getElementById("w-timer-btn").onclick = () => {
       if (timer) { stopTimer(); document.getElementById("w-timer").textContent = ""; document.getElementById("w-timer-btn").textContent = `Mode examen : chrono ${s.minutes} min`; return; }
       document.getElementById("w-help-toggle").checked = false;
-      document.getElementById("w-help").hidden = true;
+      setHelp(false);
       document.getElementById("w-timer-btn").textContent = "Arrêter le chrono";
-      const end = Date.now() + s.minutes * 60000;
+      const endAt = Date.now() + s.minutes * 60000;
       const tick = () => {
-        const left = Math.max(0, end - Date.now());
+        const left = Math.max(0, endAt - Date.now());
         const el = document.getElementById("w-timer");
         if (!el) return stopTimer();
         el.textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`;
@@ -273,12 +368,12 @@
       };
       tick();
       timer = setInterval(tick, 1000);
-      ta.focus();
+      area("intro").focus();
     };
-    document.getElementById("w-analyse").onclick = () => report(s, ta.value);
-    document.getElementById("w-copy").onclick = () => copyForCorrection(s, ta.value);
+    document.getElementById("w-analyse").onclick = () => report(s, fullText());
+    document.getElementById("w-copy").onclick = () => copyForCorrection(s, fullText());
     document.getElementById("w-model-btn").onclick = () => {
-      if (countWords(ta.value) < 80 && !confirm("Essaie d'abord d'écrire ton propre essay. Voir le modèle quand même ?")) return;
+      if (countWords(fullText()) < 80 && !confirm("Essaie d'abord d'écrire ton propre essay. Voir le modèle quand même ?")) return;
       showModel(s);
     };
   }
@@ -292,8 +387,8 @@
     const linkCount = links.reduce((k, g) => k + g.used.length, 0);
     const intro = paras[0] || "";
     const concl = paras.length > 1 ? paras[paras.length - 1] : "";
-    const opinionRe = /\b(in my (opinion|view)|to my mind|personally|i (strongly |partly |fully |totally |do not |don't )?(agree|disagree|believe|think))\b/i;
-    const conclRe = /^\s*(in conclusion|to sum up|to conclude|all in all|to summarise|to summarize|in short|overall)\b/i;
+    const opinionRe = OPINION_RE;
+    const conclRe = CONCL_RE;
     const vocabUsed = s.vocab.filter(v => text.toLowerCase().includes(v.en.toLowerCase().replace(/^(to|a|an|the) /, "").split(/[ /(]/)[0]));
     const avg = sents.length ? Math.round(n / sents.length) : 0;
     const checks = [
@@ -357,7 +452,10 @@
       <div class="card">
         <h2 style="margin-top:0">Essay modèle (${n} mots)</h2>
         <p class="muted">Les mots de liaison du cours sont en gras.</p>
-        <div class="w-model">${s.model.map(p => `<p>${mark(p)}</p>`).join("")}</div>
+        <div class="w-model">${s.model.map((p, i) => {
+          const label = i === 0 ? "Introduction" : i === s.model.length - 1 ? "Conclusion" : `Développement · argument ${i}`;
+          return `<div class="w-model-part"><span class="w-model-label">${label}</span><p>${mark(p)}</p></div>`;
+        }).join("")}</div>
         <h3>Pourquoi ce texte fonctionne</h3>
         <ul>${s.modelNotes.map(x => `<li>${x}</li>`).join("")}</ul>
       </div>`;

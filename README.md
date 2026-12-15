@@ -15,6 +15,11 @@ La progression est enregistrée dans le navigateur (`localStorage`).
 - **Examen blanc** : questions réparties sur les semaines choisies, chronomètre, note sur 20 et détail par semaine.
 - **Mes erreurs** : taux de réussite par semaine et liste des questions ratées.
 - **Listening** : 12 émissions de radio (une par thème de semaine et deux sujets d'examen), lues par la synthèse vocale du navigateur avec une voix par intervenant. Questions au format du fascicule (présentation du document, réponse à entourer, texte à trous, vrai/faux, réponses courtes), note sur 20. En mode examen : 1 minute de lecture des questions, puis 3 écoutes séparées par 1 minute de pause. Le mode entraînement permet des écoutes illimitées, de régler la vitesse et de faire pause. Après validation, la correction montre et fait réécouter le passage de chaque réponse. Les meilleures voix sont celles de Microsoft Edge.
+- **Writing** : 12 sujets d'opinion essay (200 à 250 mots) sur les thèmes du fascicule. Chaque sujet propose :
+  - un mode guidé (plan, idées pour et contre, vocabulaire, grammaire à placer) ou un mode examen (chrono de 40 minutes, aides masquées) ;
+  - une analyse automatique : longueur, paragraphes, mots de liaison, et une quarantaine de fautes typiques des francophones (*informations*, *since three years*, *I am agree*, *depend of*, *if… will*…) avec leur correction ;
+  - une grille d'auto-évaluation sur 20 et un essay modèle commenté ;
+  - un bouton pour copier le texte et le faire corriger dans le chat.
 
 Raccourcis : `Entrée` valide puis passe à la question suivante ; en flashcards, `Espace` retourne la carte, `1` = à revoir, `2` = je savais.
 
@@ -29,6 +34,8 @@ data/weekN.js       contenu de la semaine N (sections, vocab, questions)
 data/extra/weekN.js exercices supplémentaires de la semaine N (COURSE.addQuestions)
 data/listening/lNN.js  documents de listening (script, intervenants, questions)
 assets/listening.js lecteur audio (synthèse vocale), notation et correction du listening
+data/writing/wNN.js sujets de writing (consigne, aides, essay modèle)
+assets/writing.js   éditeur, analyse automatique et auto-évaluation du writing
 ```
 
 ### Ajouter une question

@@ -247,6 +247,7 @@
           <a class="btn secondary" href="#/examen">Examen blanc</a>
           <a class="btn secondary" href="#/erreurs">Mes points faibles</a>
           <a class="btn secondary" href="#/listening">Listening (${(COURSE.listenings || []).length} audios)</a>
+          <a class="btn secondary" href="#/writing">Writing (${(COURSE.writing || []).length} sujets)</a>
         </div>
       </div>
       <div class="grid">
@@ -629,6 +630,7 @@
   function route() {
     setKeys(null);
     if (window.LISTENING) window.LISTENING.stop();
+    if (window.WRITING) window.WRITING.stop();
     const [, page, arg] = (location.hash || "#/").split("/");
     $$(".topbar nav a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === `#/${page || ""}`));
     window.scrollTo(0, 0);
@@ -639,6 +641,7 @@
       case "examen": return viewExamSetup();
       case "erreurs": return viewErrors();
       case "listening": return arg ? window.LISTENING.show(arg, app) : window.LISTENING.list(app);
+      case "writing": return arg ? window.WRITING.show(arg, app) : window.WRITING.list(app);
       default: return viewHome();
     }
   }
@@ -649,8 +652,8 @@
     if (tile && !e.target.closest("a")) location.hash = `#/fiches/${tile.dataset.week}`;
   });
 
-  // Shared with assets/listening.js.
-  window.LH12 = { esc, normalize, bar };
+  // Shared with assets/listening.js and assets/writing.js.
+  window.LH12 = { esc, normalize, expand, bar };
 
   window.addEventListener("hashchange", route);
   route();
